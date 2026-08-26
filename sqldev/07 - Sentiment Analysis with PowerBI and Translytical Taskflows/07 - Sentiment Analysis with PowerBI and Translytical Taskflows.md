@@ -256,35 +256,35 @@ BEGIN
     -- Prepare the payload for the Language Model API call
     SET @LLMPayload = 
     N'{
-        "model": "gpt-4.1",
         "messages": [
             {
                 "role": "system",
-                "content": "You are an expert at scoring sentiment.  You will examine the product name, product description, and the customer review to determine sentiment.  Remember that the product name and product description can provide context to the review.  You will return one of these values, the review will be Positive, Neutral, or Negative."
+                "content": "You are an expert at scoring sentiment. Return exactly one word only: Positive, Negative, or Neutral."
             },
             {
                 "role": "user",
-                "content": "'+@text+'"
+                "content": "' + STRING_ESCAPE(@text, 'json') + '"
             }
         ],
-        "max_completion_tokens": 800,
-        "temperature": 1.0,
-        "top_p": 1.0,
-        "frequency_penalty": 0.0,
-        "presence_penalty": 0.0,
-        "model": "deployment"
+        "max_completion_tokens": 5,
+        "temperature": 0,
+        "top_p": 1.0
     }';
+
+
 
     -- Call the external REST endpoint to interact with the Language Model
     EXEC @LLMRetval = sp_invoke_external_rest_endpoint
-         @url = 'https://[AI_ENDPOINT_SERVERNAME].openai.azure.com/openai/deployments/gpt-4.1/chat/completions?api-version=2025-01-01-preview',
+         @url = 'https://tftffoundry.services.ai.azure.com/openai/deployments/gpt-4.1/chat/completions?api-version=2025-01-01-preview',
          @method = 'POST',
-         @credential = [https://[AI_ENDPOINT_SERVERNAME].openai.azure.com/],
+         @credential = [https://tftffoundry.services.ai.azure.com],
          @payload = @LLMPayload,
          @response = @LLMResponse OUTPUT;
 
     -- Extract the refined query from the LLM response JSON
-    SET @RefinedQuery = JSON_VALUE(@LLMResponse, '$.result.choices[0].message.content');
+    --SET @RefinedQuery = JSON_VALUE(@LLMResponse, '$.result.choices[0].message.content');
+    SET @RefinedQuery =TRIM(JSON_VALUE(@LLMResponse, '$.result.choices[0].message.content'));
+
 
     -- If the refined query is NULL or empty, use the original search query
     IF (@RefinedQuery IS NULL OR LEN(@RefinedQuery) = 0)
@@ -298,11 +298,19 @@ BEGIN
     where
         ReviewID=@reviewid
 
-    --print 'refinedquery: ' + @RefinedQuery
 
+
+
+    /* troubleshooting model output*/
+    --PRINT 'LLMResponse: ' +  @LLMResponse;
+    --PRINT 'message path: ' + ISNULL(JSON_VALUE(@LLMResponse, '$.result.choices[0].message.content'), '<null>');
+    --PRINT 'text path: ' + ISNULL(JSON_VALUE(@LLMResponse, '$.result.choices[0].text'), '<null>');
+    --PRINT 'content path: ' + ISNULL(JSON_VALUE(@LLMResponse, '$.result.choices[0].content'), '<null>');
+
+    --print 'refinedquery: ' + @RefinedQuery
+    
 
 END;
-
 
 ````
 6. Validate that the **find_sentiment_for_product_review** stored procedure has been created.
